@@ -37,14 +37,14 @@ struct MiliTimerWidget: Widget {
                         .font(.caption2)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    timerText(context.state, mode: context.attributes.displayMode)
+                    timerText(context.state, mode: context.state.displayMode)
                         .font(.system(size: 28, weight: .medium, design: .monospaced))
                         .foregroundStyle(.white)
                 }
             } compactLeading: {
                 Image(systemName: "stopwatch").foregroundStyle(.purple)
             } compactTrailing: {
-                timerText(context.state, mode: context.attributes.displayMode)
+                timerText(context.state, mode: context.state.displayMode)
                     .font(.system(size: 12, weight: .medium, design: .monospaced))
                     .frame(maxWidth: 58)
             } minimal: {
