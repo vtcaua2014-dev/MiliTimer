@@ -17,6 +17,9 @@ targets:
     platform: iOS
     sources:
       - path: MiliTimer
+    dependencies:
+      - target: MiliTimerWidget
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.player14.militimer
