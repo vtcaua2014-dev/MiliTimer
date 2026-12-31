@@ -6,7 +6,6 @@ struct StopwatchActivityAttributes: ActivityAttributes {
         var startDate: Date
         var elapsedWhenPaused: TimeInterval
         var isRunning: Bool
+        var displayMode: String
     }
-
-    var displayMode: String
 }
