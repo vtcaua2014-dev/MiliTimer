@@ -12,7 +12,7 @@ struct MiliTimerWidget: Widget {
                         .font(.system(size: 9, weight: .bold, design: .rounded))
                         .tracking(2)
                         .foregroundStyle(.purple)
-                    timerText(context.state, mode: context.attributes.displayMode)
+                    timerText(context.state, mode: context.state.displayMode)
                         .font(.system(size: 25, weight: .medium, design: .monospaced))
                         .foregroundStyle(.white)
                 }
