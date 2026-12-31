@@ -1,0 +1,39 @@
+name: MiliTimer
+options:
+  bundleIdPrefix: com.player14
+  deploymentTarget:
+    iOS: "16.2"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    IPHONEOS_DEPLOYMENT_TARGET: "16.2"
+    CODE_SIGNING_ALLOWED: NO
+    CODE_SIGNING_REQUIRED: NO
+    CODE_SIGN_IDENTITY: ""
+targets:
+  MiliTimer:
+    type: application
+    platform: iOS
+    sources:
+      - path: MiliTimer
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.player14.militimer
+        INFOPLIST_KEY_CFBundleDisplayName: MiliTimer
+        INFOPLIST_KEY_NSSupportsLiveActivities: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: YES
+  MiliTimerWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: MiliTimerWidget
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.player14.militimer.widget
+        INFOPLIST_KEY_CFBundleDisplayName: MiliTimer Live Activity
+        INFOPLIST_KEY_NSExtension_NSExtensionPointIdentifier: com.apple.widgetkit-extension
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SKIP_INSTALL: YES
+        GENERATE_INFOPLIST_FILE: YES
