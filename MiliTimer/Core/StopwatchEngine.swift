@@ -6,60 +6,98 @@ import SwiftUI
 final class StopwatchEngine: ObservableObject {
     @Published private(set) var isRunning = false
     @Published private(set) var elapsed: TimeInterval = 0
-    @Published var displayMode: StopwatchDisplayMode = .automatic
+    @Published var displayMode: StopwatchDisplayMode = .automatic {
+        didSet { updateLiveActivity() }
+    }
 
     private let clock = ContinuousClock()
     private var anchorInstant: ContinuousClock.Instant?
-    private var activityStartDate: Date?
+    private var accumulatedElapsed: TimeInterval = 0
     private var ticker: Timer?
     private var activity: Activity<StopwatchActivityAttributes>?
 
     func start() {
         guard !isRunning else { return }
         anchorInstant = clock.now
-        activityStartDate = Date().addingTimeInterval(-elapsed)
         isRunning = true
         startTicker()
-        startLiveActivity()
+
+        let startDate = Date().addingTimeInterval(-accumulatedElapsed)
+        let state = StopwatchActivityAttributes.ContentState(
+            startDate: startDate,
+            elapsedWhenPaused: accumulatedElapsed,
+            isRunning: true
+        )
+
+        if let existing = activity ?? Activity<StopwatchActivityAttributes>.activities.first {
+            activity = existing
+            Task { await existing.update(ActivityContent(state: state, staleDate: nil)) }
+        } else {
+            startLiveActivity(with: state)
+        }
     }
 
     func pause() {
         guard isRunning else { return }
         updateElapsed()
+        accumulatedElapsed = elapsed
         isRunning = false
         anchorInstant = nil
-        activityStartDate = nil
         ticker?.invalidate()
         ticker = nil
-        Task { await endLiveActivity() }
+
+        let state = StopwatchActivityAttributes.ContentState(
+            startDate: Date(),
+            elapsedWhenPaused: accumulatedElapsed,
+            isRunning: false
+        )
+        if let activity {
+            Task { await activity.update(ActivityContent(state: state, staleDate: nil)) }
+        }
     }
 
     func reset() {
-        pause()
+        if isRunning { pause() }
         elapsed = 0
+        accumulatedElapsed = 0
+        anchorInstant = nil
+        if let activity {
+            Task {
+                await activity.end(
+                    ActivityContent(
+                        state: StopwatchActivityAttributes.ContentState(
+                            startDate: .now,
+                            elapsedWhenPaused: 0,
+                            isRunning: false
+                        ),
+                        staleDate: nil
+                    ),
+                    dismissalPolicy: .immediate
+                )
+                self.activity = nil
+            }
+        }
     }
 
     private func startTicker() {
         ticker?.invalidate()
-        ticker = Timer.scheduledTimer(withTimeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
+        let timer = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.updateElapsed() }
         }
-        if let ticker { RunLoop.main.add(ticker, forMode: .common) }
+        ticker = timer
+        RunLoop.main.add(timer, forMode: .common)
     }
 
     private func updateElapsed() {
         guard isRunning, let anchorInstant else { return }
         let duration = anchorInstant.duration(to: clock.now).components
-        elapsed = max(0, Double(duration.seconds) + Double(duration.attoseconds) / 1e18)
+        let sinceResume = Double(duration.seconds) + Double(duration.attoseconds) / 1e18
+        elapsed = accumulatedElapsed + max(0, sinceResume)
     }
 
-    private func startLiveActivity() {
+    private func startLiveActivity(with state: StopwatchActivityAttributes.ContentState) {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         let attributes = StopwatchActivityAttributes(displayMode: displayMode.rawValue)
-        let state = StopwatchActivityAttributes.ContentState(
-            startDate: activityStartDate ?? .now,
-            isRunning: true
-        )
         do {
             activity = try Activity.request(
                 attributes: attributes,
@@ -67,15 +105,18 @@ final class StopwatchEngine: ObservableObject {
                 pushType: nil
             )
         } catch {
-            // Stopwatch remains usable in-app if Live Activities are unavailable.
+            // The in-app stopwatch remains available when Live Activities are disabled.
         }
     }
 
-    private func endLiveActivity() async {
+    private func updateLiveActivity() {
         guard let activity else { return }
-        let finalState = StopwatchActivityAttributes.ContentState(startDate: .now, isRunning: false)
-        await activity.end(ActivityContent(state: finalState, staleDate: nil), dismissalPolicy: .immediate)
-        self.activity = nil
+        let state = StopwatchActivityAttributes.ContentState(
+            startDate: Date().addingTimeInterval(-elapsed),
+            elapsedWhenPaused: elapsed,
+            isRunning: isRunning
+        )
+        Task { await activity.update(ActivityContent(state: state, staleDate: nil)) }
     }
 
     deinit { ticker?.invalidate() }
@@ -85,23 +126,26 @@ enum StopwatchDisplayMode: String, CaseIterable, Identifiable {
     case hms = "HMS"
     case milliseconds = "MS"
     case automatic = "AUTO"
+
     var id: String { rawValue }
 
     func formatted(_ interval: TimeInterval) -> String {
         let total = max(0, interval)
-        let hours = Int(total) / 3600
-        let minutes = (Int(total) % 3600) / 60
-        let seconds = Int(total) % 60
+        let wholeSeconds = Int(total)
+        let hours = wholeSeconds / 3600
+        let minutes = (wholeSeconds % 3600) / 60
+        let seconds = wholeSeconds % 60
         let millis = Int((total - floor(total)) * 1000)
+
         switch self {
         case .hms:
             return String(format: "%02d:%02d:%02d", hours, minutes, seconds)
         case .milliseconds:
-            return String(format: "%02d:%02d.%03d", Int(total) / 60, seconds, millis)
+            return String(format: "%02d:%02d.%03d", wholeSeconds / 60, seconds, millis)
         case .automatic:
             return hours > 0
                 ? String(format: "%02d:%02d:%02d", hours, minutes, seconds)
-                : String(format: "%02d:%02d.%03d", Int(total) / 60, seconds, millis)
+                : String(format: "%02d:%02d.%03d", wholeSeconds / 60, seconds, millis)
         }
     }
 }
