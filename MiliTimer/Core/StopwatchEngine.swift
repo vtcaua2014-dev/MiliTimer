@@ -8,13 +8,16 @@ final class StopwatchEngine: ObservableObject {
     @Published private(set) var elapsed: TimeInterval = 0
     @Published var displayMode: StopwatchDisplayMode = .automatic
 
-    private var anchorDate: Date?
+    private let clock = ContinuousClock()
+    private var anchorInstant: ContinuousClock.Instant?
+    private var activityStartDate: Date?
     private var ticker: Timer?
     private var activity: Activity<StopwatchActivityAttributes>?
 
     func start() {
         guard !isRunning else { return }
-        anchorDate = Date().addingTimeInterval(-elapsed)
+        anchorInstant = clock.now
+        activityStartDate = Date().addingTimeInterval(-elapsed)
         isRunning = true
         startTicker()
         startLiveActivity()
@@ -24,7 +27,8 @@ final class StopwatchEngine: ObservableObject {
         guard isRunning else { return }
         updateElapsed()
         isRunning = false
-        anchorDate = nil
+        anchorInstant = nil
+        activityStartDate = nil
         ticker?.invalidate()
         ticker = nil
         Task { await endLiveActivity() }
@@ -44,14 +48,18 @@ final class StopwatchEngine: ObservableObject {
     }
 
     private func updateElapsed() {
-        guard isRunning, let anchorDate else { return }
-        elapsed = max(0, Date().timeIntervalSince(anchorDate))
+        guard isRunning, let anchorInstant else { return }
+        let duration = anchorInstant.duration(to: clock.now).components
+        elapsed = max(0, Double(duration.seconds) + Double(duration.attoseconds) / 1e18)
     }
 
     private func startLiveActivity() {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         let attributes = StopwatchActivityAttributes(displayMode: displayMode.rawValue)
-        let state = StopwatchActivityAttributes.ContentState(startDate: anchorDate ?? .now, isRunning: true)
+        let state = StopwatchActivityAttributes.ContentState(
+            startDate: activityStartDate ?? .now,
+            isRunning: true
+        )
         do {
             activity = try Activity.request(
                 attributes: attributes,
