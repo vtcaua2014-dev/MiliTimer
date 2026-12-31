@@ -26,7 +26,8 @@ final class StopwatchEngine: ObservableObject {
         let state = StopwatchActivityAttributes.ContentState(
             startDate: startDate,
             elapsedWhenPaused: accumulatedElapsed,
-            isRunning: true
+            isRunning: true,
+            displayMode: displayMode.rawValue
         )
 
         if let existing = activity ?? Activity<StopwatchActivityAttributes>.activities.first {
@@ -49,7 +50,8 @@ final class StopwatchEngine: ObservableObject {
         let state = StopwatchActivityAttributes.ContentState(
             startDate: Date(),
             elapsedWhenPaused: accumulatedElapsed,
-            isRunning: false
+            isRunning: false,
+            displayMode: displayMode.rawValue
         )
         if let activity {
             Task { await activity.update(ActivityContent(state: state, staleDate: nil)) }
@@ -68,7 +70,8 @@ final class StopwatchEngine: ObservableObject {
                         state: StopwatchActivityAttributes.ContentState(
                             startDate: .now,
                             elapsedWhenPaused: 0,
-                            isRunning: false
+                            isRunning: false,
+                            displayMode: displayMode.rawValue
                         ),
                         staleDate: nil
                     ),
@@ -97,7 +100,7 @@ final class StopwatchEngine: ObservableObject {
 
     private func startLiveActivity(with state: StopwatchActivityAttributes.ContentState) {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        let attributes = StopwatchActivityAttributes(displayMode: displayMode.rawValue)
+        let attributes = StopwatchActivityAttributes()
         do {
             activity = try Activity.request(
                 attributes: attributes,
@@ -114,7 +117,8 @@ final class StopwatchEngine: ObservableObject {
         let state = StopwatchActivityAttributes.ContentState(
             startDate: Date().addingTimeInterval(-elapsed),
             elapsedWhenPaused: elapsed,
-            isRunning: isRunning
+            isRunning: isRunning,
+            displayMode: displayMode.rawValue
         )
         Task { await activity.update(ActivityContent(state: state, staleDate: nil)) }
     }
